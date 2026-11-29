@@ -1,0 +1,13 @@
+# Every check runs on git.ernestdefoe.online first; GitHub gets the commit only when all pass.
+# The CI, release drafts and announcements live in ONE place: ernestdefoe/ci (.forgejo/workflows/flarum.yml).
+# The announcer's tokens are stored as ANNOUNCE_* so the OLD GitHub announcer still inside old tags
+# (it reads FLARUM_API_KEY / DISCUSS_FLARUM_TOKEN) finds nothing and can never post.
+name: CI
+on:
+  push: { branches: ['**'], tags: ['*'] }
+  workflow_dispatch:
+concurrency: { group: 'ci-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  flarum:
+    uses: ernestdefoe/ci/.forgejo/workflows/flarum.yml@main
+    secrets: { GH_DEPLOY_KEY: '${{ secrets.GH_DEPLOY_KEY }}', FLARUM_API_KEY: '${{ secrets.ANNOUNCE_FLARUM_KEY }}', DISCUSS_FLARUM_TOKEN: '${{ secrets.ANNOUNCE_DISCUSS_TOKEN }}' }

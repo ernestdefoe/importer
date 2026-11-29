@@ -212,12 +212,12 @@ class SyncTest extends TestCase
     {
         $this->phpbb();
         $this->import('phpbb', 'phpbb_');
-        $this->database()->table('importer_runs')->insert(['source' => 'phpbb', 'state' => '{}', 'status' => 'running']);
+        $running = $this->database()->table('importer_runs')->insertGetId(['source' => 'phpbb', 'state' => '{}', 'status' => 'running']);
 
         $response = $this->send($this->request('POST', '/api/importer/start', ['authenticatedAs' => 1, 'json' => ['sync' => true]]));
 
         $this->assertSame(422, $response->getStatusCode());
-        $this->assertStringContainsString('busy', (string) $response->getBody());
+        $this->assertSame($this->trans('busy', ['id' => $running]), json_decode((string) $response->getBody(), true)['error']);
     }
 
     #[Test]
@@ -308,5 +308,11 @@ class SyncTest extends TestCase
         $this->assertStringContainsString('<STRONG><s>**</s>Ada<e>**</e></STRONG> loves rain', (string) $db->table('users')->where('id', $ada)->value('signature'), json_encode($run));
         $this->assertSame(1, $db->table('post_reactions')->where('user_id', $ada)->count(), 'Ada\'s reaction, once');
         $this->assertTrue($db->table('importer_map')->where('kind', 'profiles-v2')->exists(), 'The next sync takes only new members again');
+    }
+
+    /** A message as the forum renders it: the raw key on Flarum 2.0 (no strings loaded in tests), the English sentence on 2.x (default-language fallback). */
+    private function trans(string $key, array $params = []): string
+    {
+        return $this->app()->getContainer()->make('translator')->trans('ernestdefoe-importer.api.'.$key, $params);
     }
 }

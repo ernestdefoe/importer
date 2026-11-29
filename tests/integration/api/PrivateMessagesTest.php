@@ -98,8 +98,7 @@ class PrivateMessagesTest extends TestCase
         $this->assertSame(['Bob sees this, Cy is blind-copied'], $this->texts('direct', [$ada, $cy]));
         // Four messages, and Cy's copy of the fourth.
         $this->assertSame(['messages' => 5, 'conversations' => 3], array_intersect_key($run['summary'], ['messages' => 0, 'conversations' => 0]));
-        // The key where the test forum has no catalogue, the sentence where it has.
-        $this->assertMatchesRegularExpression('/api\.pm\.summary|5 private messages/', $run['lastStatus']);
+        $this->assertStringContainsString($this->trans('pm.summary', ['messages' => 5, 'conversations' => 3]), $run['lastStatus']);
 
         // Formatted like a post.
         $db = $this->database();
@@ -170,7 +169,7 @@ class PrivateMessagesTest extends TestCase
         $this->assertSame(['Hello Bob', 'Hi Ada', 'Bob sees this, Cy is blind-copied'], $this->texts('direct', [$this->user('Ada'), $this->user('Bob')]));
         $this->assertNull($this->texts('direct', [$this->user('Bob'), $this->user('Cy')]), 'Never split into pairs');
         $this->assertSame(1, $run['summary']['pm_groups_skipped']);
-        $this->assertMatchesRegularExpression('/api\.pm\.groups_skipped|1 group conversations skipped/', $run['lastStatus']);
+        $this->assertStringContainsString($this->trans('pm.groups_skipped', ['count' => 1]), $run['lastStatus']);
 
         // Synced again: the same conversation is not counted twice.
         $this->assertArrayNotHasKey('pm_groups_skipped', $this->sync()['summary']);
@@ -216,7 +215,7 @@ class PrivateMessagesTest extends TestCase
         $this->extension('flarum-markdown', 'ernestdefoe-importer');
         $run = $this->import();
         $this->assertSame(1, $run['summary']['pms_unavailable']);
-        $this->assertMatchesRegularExpression('/api\.pm\.unavailable|Messages is not enabled/', $run['lastStatus']);
+        $this->assertStringContainsString($this->trans('pm.unavailable'), $run['lastStatus']);
     }
 
     #[Test]
@@ -228,5 +227,11 @@ class PrivateMessagesTest extends TestCase
             'json' => ['source' => 'phpbb', 'config' => ['driver' => 'sqlite', 'database' => $this->file, 'prefix' => 'phpbb_']],
         ]));
         $this->assertSame(4, json_decode((string) $response->getBody(), true)['counts']['messages'] ?? null, (string) $response->getBody());
+    }
+
+    /** A message as the forum renders it: the raw key on Flarum 2.0 (no strings loaded in tests), the English sentence on 2.x (default-language fallback). */
+    private function trans(string $key, array $params = []): string
+    {
+        return $this->app()->getContainer()->make('translator')->trans('ernestdefoe-importer.api.'.$key, $params);
     }
 }

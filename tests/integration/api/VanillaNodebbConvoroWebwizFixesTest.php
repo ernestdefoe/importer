@@ -270,6 +270,7 @@ class VanillaNodebbConvoroWebwizFixesTest extends TestCase
             $this->markTestSkipped('No phpredis.');
         }
         $r = new \Redis;
+
         try {
             $usable = @$r->connect('127.0.0.1', 6379, 1.0) && $r->select(self::REDIS_DB) && $r->dbSize() === 0;
         } catch (\Throwable) {

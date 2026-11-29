@@ -108,6 +108,7 @@ final class Writer
     {
         $tag = strtolower($el->nodeName);
         $this->depth++;
+
         try {
             return match ($tag) {
                 'p' => ($p = $this->paragraph(iterator_to_array($el->childNodes), $el->getAttribute('data-align') ?: null)) === null ? [] : [[$this->kindOf($p), $p]],
@@ -197,6 +198,7 @@ final class Writer
                     $c->setAttribute('data-align', $align);
                 }
             }
+
             // Loose text in the div becomes an aligned paragraph too.
             return $this->blocks($el, $align);
         }
@@ -208,6 +210,7 @@ final class Writer
         if (! $tag) {
             return $blocks;
         }
+
         return [['center', '['.$tag.']'.$this->join($blocks).'[/'.$tag.']']];
     }
 

@@ -73,6 +73,7 @@ class ReformatCommand extends AbstractCommand
             foreach ($rows as $row) {
                 $seen++;
                 $old = (string) $row->content;
+
                 try {
                     $html = $mdText && self::markdownAsText($old)
                         ? self::fromMarkdownText((string) $this->formatter->unparse($old, null))

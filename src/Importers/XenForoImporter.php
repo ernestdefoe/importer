@@ -336,6 +336,7 @@ class XenForoImporter
             return $out;
         }, 'inline' => '#/(?:data/attachments|attachments)/#'];
     }
+
     /**
      * The threads that are discussions. 🚨 A thread moved with "leave a
      * redirect" stays behind as discussion_type 'redirect' with no posts of

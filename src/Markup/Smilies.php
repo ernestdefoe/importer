@@ -43,6 +43,7 @@ final class Smilies
     {
         if (self::$own === null) {
             $codes = [];
+
             try {
                 if (function_exists('resolve')) {
                     $db = resolve(\Illuminate\Database\ConnectionInterface::class);

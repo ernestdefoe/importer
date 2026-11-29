@@ -380,6 +380,7 @@ class SmfImporter
             return $out;
         }];
     }
+
     /**
      * `personal_messages` (one row per message: sender, `deleted_by_sender`,
      * `id_pm_head` threading it) and `pm_recipients` (one row per recipient:

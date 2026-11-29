@@ -326,6 +326,7 @@ class PrivateMessages
                     $joined[] = ['dialog_id' => $did, 'user_id' => $u, 'joined_at' => $d['at'], 'last_read_message_id' => 0];
                 }
             }
+
             try {
                 $content = Dst::content($d['html']);
             } catch (\Throwable) {

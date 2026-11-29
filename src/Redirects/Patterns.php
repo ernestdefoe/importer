@@ -46,7 +46,7 @@ final class Patterns
      *  - tag        a forum's id;  tag-slug  the slug or path in its URL
      *  - user       a member's id; user-name  the name in their URL
      *  - pm         one private message → it, in its conversation;
- *    pm-copy    one member's copy of a message (vBulletin, MyBB)
+     *    pm-copy    one member's copy of a message (vBulletin, MyBB)
      *  - pm-conv    a conversation's id → that conversation
      *  - poll       a poll's id → the post it is on
      *  - home       the old forum's front page → this one (no capture)

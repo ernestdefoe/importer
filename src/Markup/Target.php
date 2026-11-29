@@ -152,6 +152,7 @@ class Target
         };
 
         $mentions = false;
+
         try {
             $mentions = resolve(ExtensionManager::class)->isEnabled('flarum-mentions');
         } catch (\Throwable) {

@@ -576,6 +576,7 @@ final class Html
 
             return $mark;
         }
+
         return $el;
     }
 

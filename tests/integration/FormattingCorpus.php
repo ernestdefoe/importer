@@ -90,7 +90,7 @@ final class FormattingCorpus
                     ."[CENTER]CENTERWORD[/CENTER]\r\n"
                     ."[video=youtube;dQw4w9WgXcQ]https://www.youtube.com/watch?v=dQw4w9WgXcQ[/video]\r\n"
                     ."[TABLE=\"width: 500\"][TR][TD]TABLECELL[/TD][/TR][/TABLE]\r\n"
-                    ."[NOPARSE][b]LITERALS[/b][/NOPARSE] 2*3 <b>not bold</b> [sic]",
+                    .'[NOPARSE][b]LITERALS[/b][/NOPARSE] 2*3 <b>not bold</b> [sic]',
                 'has' => ['codelang', 'bold', 'italic', 'underline', 'color', 'size', 'font', 'highlight', 'quote', 'list', 'olist', 'code', 'link', 'email', 'image', 'center', 'media', 'table', 'literal'],
             ],
             'vBulletin 5' => [

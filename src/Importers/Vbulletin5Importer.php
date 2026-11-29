@@ -625,6 +625,7 @@ class Vbulletin5Importer
                         $name = self::plain(($hasDisplayName ? ($u->displayname ?? null) : null) ?: $u->username ?? '');
                         $lastSeen = ((int) ($u->lastactivity ?? 0)) > 0 ? Src::ts($u->lastactivity) : (((int) ($u->lastvisit ?? 0)) > 0 ? Src::ts($u->lastvisit) : null);
                         [$confirmed, $suspended] = self::standing($u, $bans);
+
                         try {
                             $uid = Dst::user(Src::username($name !== '' ? $name : null, (int) $u->userid), $email, null, Src::ts($u->joindate ?? null), $lastSeen, self::legacy($u), $confirmed, $suspended, $name !== '' ? $name : null);
                             $map[$u->userid] = $uid;
@@ -779,6 +780,7 @@ class Vbulletin5Importer
                             $carry = ['did' => (int) $did, 'num' => (int) ($top[$did] ?? 0)];
                         }
                         $created = Src::ts($node->publishdate ?? $node->created ?? null);
+
                         try {
                             $posts[$node->nodeid] = Dst::post($did, ++$carry['num'], $userMap[(string) $node->userid] ?? null, $bodies[$node->nodeid], $created);
                             $files->link($node->nodeid, $posts[$node->nodeid]);
@@ -801,6 +803,7 @@ class Vbulletin5Importer
             ),
         ], Phases::tail(), ! empty($cfg['prune_empty_tags']) ? Phases::pruneEmptyTags() : []);
     }
+
     /**
      * vBulletin 5/6 private messages are nodes too: `privatemessage` marks a
      * node as one (`msgtype` 'message'; 'notification' and 'request' are the

@@ -320,6 +320,7 @@ class MybbImporter
             return $out;
         }, 'inline' => '#/attachment\.php$#'];
     }
+
     /**
      * `privatemessages` keeps a separate COPY per member: `uid` is the copy's
      * owner, `fromid`/`toid` the sender and recipient, `recipients` a

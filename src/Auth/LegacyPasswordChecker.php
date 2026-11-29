@@ -30,6 +30,7 @@ class LegacyPasswordChecker
         if (! $user->exists || $password === '') {
             return null;
         }
+
         try {
             $row = $this->db->table('importer_passwords')->where('user_id', $user->id)->first();
         } catch (\Throwable) {

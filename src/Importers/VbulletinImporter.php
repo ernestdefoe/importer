@@ -181,6 +181,7 @@ class VbulletinImporter
 
                         $name = Vbulletin5Importer::plain($u->username ?? '');
                         [$confirmed, $suspended] = Vbulletin5Importer::standing($u, $bans);
+
                         try {
                             // md5(md5(password) . salt), checked at the member's first sign-in.
                             $map[$u->userid] = $uid = Dst::user(Src::username($name, (int) $u->userid), $email, null, Src::ts($u->joindate ?? null), null, Vbulletin5Importer::legacy($u), $confirmed, $suspended, $name !== '' ? $name : null);
@@ -302,6 +303,7 @@ class VbulletinImporter
             return $out;
         }, 'inline' => '#/attachment\.php$#'];
     }
+
     /**
      * vBulletin 3/4: `pmtext` holds each message once (`fromuserid`, `title`,
      * `message`, `touserarray` — serialized [userid => name], or from 3.7

@@ -334,6 +334,7 @@ class PhpbbImporter
             return $out;
         }, 'inline' => '#/download/file\.php$#'];
     }
+
     /**
      * Private messages: `privmsgs` (one row per message, threaded by
      * `root_level`) and `privmsgs_to` (one row per copy — each recipient's and

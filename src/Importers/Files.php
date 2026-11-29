@@ -137,6 +137,7 @@ final class Files
         if ($real === DIRECTORY_SEPARATOR) {
             return false;
         }
+
         try {
             $mine = realpath(resolve(\Flarum\Foundation\Paths::class)->base) ?: null;
         } catch (\Throwable) {

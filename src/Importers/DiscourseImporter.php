@@ -296,6 +296,7 @@ class DiscourseImporter
             return $out;
         }, 'inline' => '#/uploads/#', 'disk' => ['#^.*?/uploads/#', 'public/uploads']];
     }
+
     /**
      * The topics that are discussions. 🚨 Each category's "About the X
      * category" topic (categories.topic_id) is the category's description,

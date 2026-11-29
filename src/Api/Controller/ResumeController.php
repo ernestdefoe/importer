@@ -2,7 +2,6 @@
 
 namespace ErnestDefoe\Importer\Api\Controller;
 
-use ErnestDefoe\Importer\Importers\Src;
 use ErnestDefoe\Importer\Runner;
 use Flarum\Http\RequestUtil;
 use Illuminate\Support\Arr;

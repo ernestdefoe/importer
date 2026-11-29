@@ -799,7 +799,7 @@ class Bbcode
      *   [quote="Kryptos;c-123"]  Vanilla      [quote=Kryptos;123]  vBulletin
      *   [quote="Kryptos" post_id=1 time=… user_id=…]  phpBB 3.2+
      *   [quote='Kryptos' pid='1' dateline='…']  MyBB   [quote author=Kryptos link=… date=…]  SMF
-     *   [QUOTE="Kryptos, post: 1, member: 2"]  XenForo
+     *   [QUOTE="Kryptos, post: 1, member: 2"]  XenForo.
      */
     private function quote(string $attr, string $body): string
     {

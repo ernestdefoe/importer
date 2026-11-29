@@ -41,6 +41,7 @@ final class SafeFetch
     public static function get(string $url, int $maxBytes, int $timeout, string $trustedHost = ''): ?string
     {
         self::$refused = false;
+
         try {
             return self::fetch(new Client(), $url, $maxBytes, $timeout, $trustedHost);
         } catch (\Exception) {

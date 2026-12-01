@@ -21,6 +21,9 @@
     "flarum/core": "^2.0",
     "league/commonmark": "^2.4"
   },
+    "conflict": {
+        "ernestdefoe/tag-covers": "<1.2.7"
+    },
   "autoload": {
     "psr-4": {
       "ErnestDefoe\\Importer\\": "src/"

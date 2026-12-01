@@ -509,7 +509,7 @@ class Dst
             return false;
         }
 
-        if (! class_exists('\\Ernestdefoe\\TagCovers\\CoverStore')) {
+        if (! class_exists('\\ErnestDefoe\\TagCovers\\CoverStore')) {
             return false;
         }
 
@@ -528,7 +528,7 @@ class Dst
                 return false;
             }
 
-            $store = resolve('\\Ernestdefoe\\TagCovers\\CoverStore');
+            $store = resolve('\\ErnestDefoe\\TagCovers\\CoverStore');
             $path = $store->putContents($tagId, $bytes, 'cover');
 
             self::db()->table('tag_covers')->updateOrInsert(

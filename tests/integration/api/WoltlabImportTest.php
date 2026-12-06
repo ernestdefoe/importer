@@ -10,7 +10,7 @@ use PHPUnit\Framework\Attributes\Test;
 
 /**
  * A WoltLab Suite 6.2 forum with Burning Board and Conversations, built from
- * the rows and markup a real install stored (wbb.ernestdefoe.online, seeded
+ * the rows and markup a real install stored (ernestdefoe.dev, seeded
  * through WoltLab's own actions): the post bodies below are copied from it.
  *
  *   members  Ada (Suite's bcrypt), grace (WCF 1 sha1), Linus (a bare WCF 2
@@ -36,12 +36,12 @@ class WoltlabImportTest extends TestCase
     private string $dir;
     private PDO $pdo;
 
-    /** WoltLab's own markup, as wbb.ernestdefoe.online stored it. */
+    /** WoltLab's own markup, as ernestdefoe.dev stored it. */
     private const WELCOME = '<p><strong>Welcome!</strong> This board exists so the <em>Importer</em> has a real WoltLab Suite to read.</p><p><br></p><ul><li><u>formatting</u> of <woltlab-metacode data-name="s">most</woltlab-metacode> every kind</li></ul><p><br>Read the rules at <a href="https://example.org/rules">our rules page</a> :)</p>';
     private const SHOWCASE = '<p>Inline <kbd>code</kbd>, a <woltlab-metacode data-name="sub">sub</woltlab-metacode>.</p><p><br></p><pre data-file="" data-highlighter="php" data-line="1">&lt;?php
 echo "Hello, &lt;world&gt; &amp; friends";</pre><p><br></p><woltlab-spoiler data-label="Ending"><p>The butler did it.</p></woltlab-spoiler><p><br></p><woltlab-metacode data-name="align" data-attributes="WyJjZW50ZXIiXQ=="><p>Centered</p></woltlab-metacode><p><woltlab-metacode data-name="media">https://www.youtube.com/watch?v=dQw4w9WgXcQ</woltlab-metacode></p>';
     private const QUESTION = '<p>Nice. One question: does the <em>table</em> survive?</p><p>And an email: <woltlab-metacode data-name="email" data-attributes="WyJsaW51c0BleGFtcGxlLm9yZyJd"></woltlab-metacode></p>';
-    private const QUOTE = '<woltlab-quote data-author="Linus" data-link="http://wbb.ernestdefoe.online/forum/index.php?thread/2-formatting-showcase/&amp;postID=4#post4"><p>Nice. One question: does the <em>table</em> survive?</p></woltlab-quote><p><br>It should. Over to you, <woltlab-metacode data-name="user" data-attributes="WzRd">Linus</woltlab-metacode>.</p>';
+    private const QUOTE = '<woltlab-quote data-author="Linus" data-link="https://ernestdefoe.dev/forum/index.php?thread/2-formatting-showcase/&amp;postID=4#post4"><p>Nice. One question: does the <em>table</em> survive?</p></woltlab-quote><p><br>It should. Over to you, <woltlab-metacode data-name="user" data-attributes="WzRd">Linus</woltlab-metacode>.</p>';
     private const ATTACHED = '<p>Here it is:<br><woltlab-metacode data-name="attach" data-attributes="WyIxIiwibm9uZSIsInRydWUiXQ=="></woltlab-metacode><br>And the rules: <woltlab-metacode data-name="attach" data-attributes="WyIyIiwibm9uZSIsIjIiXQ=="></woltlab-metacode></p>';
     private const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYPj/HwADAgH/eL9GtQAAAABJRU5ErkJggg==';
 

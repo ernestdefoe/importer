@@ -188,7 +188,7 @@ echo "Hello, &lt;world&gt; &amp; friends";</pre><p><br></p><woltlab-spoiler data
         $shapes = ['tags" where "slug" = ?', 'tags" ("name", "slug"', 'users" where "email" = ?', 'users" ("username"', 'LOWER(username) = ?', 'importer_passwords',
             'discussions" ("title"', 'discussion_tag', 'tags" where "id" = ?', 'posts" ("discussion_id", "number"',
             // Each discussion's counters, once its posts are in (Dst::finalizeDiscussion).
-            'COUNT(*) c, MIN(id) first_id', 'select "id", "number", "user_id", "created_at" from "posts"', 'update "discussions" set "first_post_id"', 'dialog_messages', 'fof_upload_files', 'importer_files'];
+            'COUNT(*) c, MIN(id) first_id', 'select "id", "number", "user_id", "created_at" from', 'set "first_post_id" = ?', 'dialog_messages', 'fof_upload_files', 'importer_files'];
 
         return [...$shapes, ...array_map(fn ($s) => str_replace('"', '`', $s), $shapes)];
     }

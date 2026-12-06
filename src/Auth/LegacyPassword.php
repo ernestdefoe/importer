@@ -22,6 +22,10 @@ namespace ErnestDefoe\Importer\Auth;
  *   discourse   PBKDF2-HMAC, the algorithm and rounds from its `$pbkdf2-…$`
  *   django      Vanilla's imported Django hashes: pbkdf2_sha256$iter$salt$hash
  *   nodebb      NodeBB's "shaWrapped": bcrypt of sha512(pw)
+ *   wcf1        WoltLab Community Framework 1: sha1(salt . sha1(salt . sha1(pw)))
+ *   wcf2        WoltLab's "DoubleBcrypt" (WCF 2.x, Suite before 5.4): bcrypt of
+ *               the bcrypt of pw, both with the stored hash's own salt
+ *   wbb2        Burning Board 2: md5(pw) or sha1(pw)
  */
 final class LegacyPassword
 {
@@ -48,6 +52,9 @@ final class LegacyPassword
             'discourse' => self::discourse($password, $hash, $salt),
             'django' => self::django($password, $hash),
             'nodebb' => password_verify(hash('sha512', $password), $hash),
+            'wcf1' => self::eq(sha1($salt.sha1($salt.sha1($password))), strtolower($hash)),
+            'wcf2' => self::doubleBcrypt($password, $hash),
+            'wbb2' => self::eq(md5($password), strtolower($hash)) || self::eq(sha1($password), strtolower($hash)),
             default => false,
         };
     }
@@ -68,6 +75,16 @@ final class LegacyPassword
             str_starts_with($hash, 'pbkdf2_sha256$') => 'django',
             default => 'unknown',
         };
+    }
+
+    private static function doubleBcrypt(string $pw, string $hash): bool
+    {
+        if (! preg_match('#^\$2[afxy]\$\d\d\$[./A-Za-z0-9]{53}$#', $hash)) {
+            return false;
+        }
+        $salt = substr($hash, 0, 29);
+
+        return hash_equals($hash, crypt(crypt($pw, $salt), $salt));
     }
 
     private static function eq(string $a, string $b): bool

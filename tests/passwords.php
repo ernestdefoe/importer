@@ -46,6 +46,9 @@ $both('Django (Vanilla imports)', 'django', 'pbkdf2_sha256$1000$NaCl$PtwnCzhaEFp
 $both('phpBB 2 md5', 'md5', 'f01da93dd0ef45d4498d94a2d843efda');
 $both('phpBB $CP$ converted md5', 'phpbb', '$CP$f01da93dd0ef45d4498d94a2d843efda');
 
+$both('WoltLab WCF 1 sha1(salt.sha1(salt.sha1(pw)))', 'wcf1', 'e4900ccc9bcae54ca4a87ee8bd759f49c302c599', 'a9f3c0de');
+$both('Burning Board 2 md5(pw)', 'wbb2', 'f01da93dd0ef45d4498d94a2d843efda');
+$both('Burning Board 2 sha1(pw)', 'wbb2', 'c850ffb5e99dc41c3cdc23c9c51c011c47e7bfb2');
 echo "bcrypt and argon2\n";
 $both('vBulletin 5 blowfish = bcrypt(md5(pw))', 'vb5', password_hash(md5($pw), PASSWORD_BCRYPT));
 if (defined('PASSWORD_ARGON2ID')) {
@@ -55,6 +58,9 @@ if (defined('PASSWORD_ARGON2ID')) {
 $both('SMF 2.1 bcrypt(lowercase name . pw)', 'smf', password_hash('ada lovelace'.$pw, PASSWORD_BCRYPT), 'Ada Lovelace');
 $both('IPS 4 bcrypt', 'ips', password_hash($pw, PASSWORD_BCRYPT), 'unused');
 $both('NodeBB shaWrapped bcrypt(sha512(pw))', 'nodebb', password_hash(hash('sha512', $pw), PASSWORD_BCRYPT));
+$salt = '$2y$08$'.substr(strtr(base64_encode(random_bytes(16)), '+', '.'), 0, 22);
+$both('WoltLab DoubleBcrypt (WCF 2)', 'wcf2', crypt(crypt($pw, $salt), $salt));
+$check('WoltLab DoubleBcrypt: a single bcrypt is not it', ! P::check('wcf2', crypt($pw, $salt), null, $pw));
 
 echo "An old hash on its own never signs anybody in\n";
 $token = password_hash(md5($pw), PASSWORD_BCRYPT);

@@ -322,6 +322,21 @@ echo "Hello, &lt;world&gt; &amp; friends";</pre><p><br></p><woltlab-spoiler data
     }
 
     #[Test]
+    public function woltlab_markup_and_older_bbcode_bodies_become_html()
+    {
+        $clean = fn (string $body) => \ErnestDefoe\Importer\Markup\Html::clean(WoltlabImporter::html($body));
+
+        // What WoltLab's editor stores for size and colour (sizes in points).
+        $this->assertSame('<p><span data-size="24">Big text</span> and <span data-color="#e74c3c">red text</span>.</p>',
+            $clean('<p><span style="font-size: 18pt;">Big text</span> and <span style="color:#e74c3c;">red text</span>.</p>'));
+        // The BBCodes it keeps as BBCodes.
+        $this->assertSame('<p><span data-size="24">Big</span> <span data-color="#e74c3c">red</span> <del>gone</del></p>',
+            $clean('<p><woltlab-metacode data-name="size" data-attributes="WzE4XQ==">Big</woltlab-metacode> <woltlab-metacode data-name="color" data-attributes="WyIjZTc0YzNjIl0=">red</woltlab-metacode> <woltlab-metacode data-name="s">gone</woltlab-metacode></p>'));
+        // A body with no markup at all: an older board's BBCode.
+        $this->assertStringContainsString('<strong>bold</strong>', $clean('Some [b]bold[/b] text'));
+    }
+
+    #[Test]
     public function every_password_format_woltlab_stores_is_understood()
     {
         $bcrypt = password_hash('x', PASSWORD_BCRYPT);

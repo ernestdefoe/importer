@@ -10,7 +10,7 @@ use Illuminate\Support\Carbon;
 /**
  * WoltLab Suite (Burning Board 5 / 6, WoltLab Suite 3.0 and later) → Flarum.
  *   wbb1_board (boards, and a category that holds one) → tags · wcf1_user → users
- *   wbb1_thread → discussions · wbb1_post → posts · wcf1_conversation* → messages
+ *   wbb1_thread → discussions · wbb1_post → posts · wcf1_conversation* → messages.
  *
  * One install number names both families of tables: `wcf<N>_` for the core
  * and `wbb<N>_` for the forum. The wizard's table prefix is `wcf1_` (or just
@@ -473,7 +473,7 @@ class WoltlabImporter
     }
 
     /** One WoltLab element → its canonical one (children moved over by the caller), the same element, or null to unwrap it. */
-    private static function element(\DOMElement $el, \DOMDocument $doc, ?\Closure $attachment): \DOMElement|null
+    private static function element(\DOMElement $el, \DOMDocument $doc, ?\Closure $attachment): ?\DOMElement
     {
         $tag = strtolower($el->nodeName);
         if ($tag === 'pre') {

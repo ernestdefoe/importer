@@ -25,6 +25,7 @@ class Registry
             'discourse' => DiscourseImporter::class,
             'convoro' => ConvoroImporter::class,
             'webwiz' => WebWizImporter::class,
+            'woltlab' => WoltlabImporter::class,
         ];
     }
 
@@ -45,6 +46,8 @@ class Registry
             // Web Wiz runs on SQL Server. A direct connection needs pdo_sqlsrv,
             // which most hosts lack — the file-upload route is the usual path.
             'webwiz' => ['label' => 'Web Wiz Forums (SQL Server)', 'driver' => 'sqlsrv', 'prefix' => 'tbl'],
+            // One install number names both table families: wcf1_ and wbb1_.
+            'woltlab' => ['label' => 'WoltLab Suite (Burning Board)', 'driver' => 'mysql', 'prefix' => 'wcf1_'],
         ];
     }
 

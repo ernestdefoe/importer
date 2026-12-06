@@ -227,6 +227,41 @@ class Dst
         }
     }
 
+    /** FoF Best Answer is enabled: where a board's accepted answers can go. */
+    public static function bestAnswerEnabled(): bool
+    {
+        try {
+            return resolve(\Flarum\Extension\ExtensionManager::class)->isEnabled('fof-best-answer') && Dst::hasColumn('discussions', 'best_answer_post_id');
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    /**
+     * Mark each discussion's accepted answer, as FoF Best Answer does: the
+     * post, who accepted it and when, and one more best answer for its author.
+     *
+     * @param  array<int,array{0:int,1:?int,2:Carbon,3:?int}>  $accepted  discussion => [post, accepted by, when, author]
+     */
+    public static function bestAnswers(array $accepted): void
+    {
+        $db = Dst::db();
+        $count = Dst::hasColumn('users', 'best_answer_count');
+        foreach ($accepted as $did => [$postId, $by, $at, $author]) {
+            $db->table('discussions')->where('id', $did)->update(array_filter([
+                'best_answer_post_id' => $postId,
+                'best_answer_user_id' => $by,
+                'best_answer_set_at' => Dst::hasColumn('discussions', 'best_answer_set_at') ? $at : null,
+                'best_answer_notified' => true, // the old board told them long ago
+            ], fn ($v) => $v !== null));
+            if ($count && $author) {
+                // NULL until FoF Best Answer first counts a member: NULL + 1 would stay NULL.
+                $col = $db->getQueryGrammar()->wrap('best_answer_count');
+                $db->table('users')->where('id', $author)->update(['best_answer_count' => $db->raw('COALESCE('.$col.', 0) + 1')]);
+            }
+        }
+    }
+
     /* ── Users ──────────────────────────────────────────────────────────── */
 
     /**

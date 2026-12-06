@@ -94,6 +94,7 @@ const SOURCES: Record<string, Source> = {
   // Upload stays enabled: a direct connection needs pdo_sqlsrv, which most
   // hosts don't have, so uploading an export is the usual route here.
   webwiz: { label: 'Web Wiz Forums (SQL Server)', driver: 'sqlsrv', prefix: 'tbl', needsPrefix: true, port: '1433' },
+  woltlab: { label: 'WoltLab Suite (Burning Board)', driver: 'mysql', prefix: 'wcf1_', needsPrefix: true, port: '3306' },
 };
 
 /**

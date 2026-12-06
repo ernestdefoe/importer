@@ -73,7 +73,7 @@ class VanillaImporter
                     }
 
                     $done = count($rows) < $limit;
-                    if ($done && self::bestAnswer() && $ctx->src()->getSchemaBuilder()->hasColumn($p.'Discussion', 'QnA')) {
+                    if ($done && Dst::bestAnswerEnabled() && $ctx->src()->getSchemaBuilder()->hasColumn($p.'Discussion', 'QnA')) {
                         // The QnA plugin's questions: a secondary tag where FoF Best Answer is switched on.
                         $slugs['qna-question'] = Dst::tag('Question', 'qna-question', null, null, null, primary: false);
                         if (Dst::hasColumn('tags', 'is_qna')) {
@@ -162,7 +162,7 @@ class VanillaImporter
                     $bodies = $files->finish($bodies);
                     Dst::prepare($ctx, $bodies);
                     // The Question tag, if the categories phase made one (a resumed import may not have).
-                    $qna = self::bestAnswer() ? ($ctx->mapGet('tag-slug', ['qna-question'])['qna-question'] ?? null) : null;
+                    $qna = Dst::bestAnswerEnabled() ? ($ctx->mapGet('tag-slug', ['qna-question'])['qna-question'] ?? null) : null;
                     $map = [];
                     $n = 0;
                     foreach ($rows as $d) {
@@ -216,7 +216,7 @@ class VanillaImporter
                     $dids = array_values(array_unique($topicMap));
                     $next = $dids ? Dst::db()->table('posts')->whereIn('discussion_id', $dids)->groupBy('discussion_id')
                         ->selectRaw('discussion_id, MAX(number) n')->pluck('n', 'discussion_id')->all() : [];
-                    $bestAnswer = self::bestAnswer();
+                    $bestAnswer = Dst::bestAnswerEnabled();
                     $ids = $accepted = [];
                     $n = 0;
                     foreach ($rows as $c) {
@@ -250,7 +250,7 @@ class VanillaImporter
                                 ($c->DateAccepted ?? null) ? Src::ts($c->DateAccepted) : $created, $userMap[(string) $c->InsertUserID] ?? null];
                         }
                     }
-                    self::bestAnswers($accepted);
+                    Dst::bestAnswers($accepted);
                     // /discussion/comment/{CommentID} redirects to its post.
                     $ctx->mapPut('post', $ids);
                     $done = count($rows) < $limit;
@@ -283,7 +283,7 @@ class VanillaImporter
                         $cur['id'] = $last['id'];
                         $cur['uid'] = $last['uid'];
                     }
-                    $summary = $rows ? Dst::db()->transaction(fn () => self::writeKudos($rows, $firsts, $ctx)) : [];
+                    $summary = $rows ? Dst::db()->transaction(fn () => Reactions::withLikes('kudos', self::KUDOS, array_column($rows, 'row'), $ctx, $firsts)) : [];
                     $done = $partDone && $cur['part'] === 'c';
                     if ($partDone && ! $done) {
                         $cur = ['part' => 'c', 'id' => 0, 'uid' => 0]; // a discussion's kudos are read; now its comments'
@@ -546,88 +546,6 @@ class VanillaImporter
         }
 
         return [$rows, $firsts, $got->count() < $limit];
-    }
-
-    /**
-     * Kudos into whichever of FoF Reactions and Likes is enabled (both, if
-     * both are). Likes keeps likes only; a dislike has nowhere to go there.
-     *
-     * @return array<string,int>
-     */
-    private static function writeKudos(array $rows, array $firsts, Ctx $ctx): array
-    {
-        $rows = array_column($rows, 'row');
-        $summary = [];
-        $reactions = Reactions::enabled();
-        if ($reactions) {
-            $summary = Reactions::write('kudos', self::KUDOS, $rows, $ctx, $firsts);
-        }
-        $likes = Dst::likes();
-        if ($likes) {
-            $want = array_values(array_filter($rows, fn ($r) => $r[2] === '1'));
-            $maps = $ctx->mapMany(['post' => array_column($want, 0), 'user' => array_column($want, 1)]);
-            $insert = [];
-            $skipped = 0;
-            foreach ($want as [$post, $uid, , $at]) {
-                $postId = $maps['post'][(string) $post] ?? $firsts[(string) $post] ?? null;
-                $userId = $maps['user'][(string) $uid] ?? null;
-                if (! $postId || ! $userId) {
-                    $skipped++;
-                } else {
-                    $insert[$postId.'|'.$userId] = ['post_id' => (int) $postId, 'user_id' => (int) $userId, 'created_at' => $at ?? Carbon::now()];
-                }
-            }
-            if ($insert) {
-                // Already here: an earlier run, or the member liked it on this forum since.
-                foreach (Dst::db()->table('post_likes')->whereIn('post_id', array_unique(array_column($insert, 'post_id')))->get(['post_id', 'user_id']) as $l) {
-                    unset($insert[$l->post_id.'|'.$l->user_id]);
-                }
-                foreach (array_chunk(array_values($insert), 500) as $chunk) {
-                    Dst::db()->table('post_likes')->insert($chunk);
-                }
-            }
-            $summary += array_filter(['likes' => count($insert), 'likes_skipped' => $skipped]);
-        }
-        if (! $reactions && ! $likes) {
-            $summary['likes_unavailable'] = 1;
-        }
-
-        return $summary;
-    }
-
-    /** FoF Best Answer is enabled: where the QnA plugin's accepted answers can go. */
-    private static function bestAnswer(): bool
-    {
-        try {
-            return resolve(\Flarum\Extension\ExtensionManager::class)->isEnabled('fof-best-answer') && Dst::hasColumn('discussions', 'best_answer_post_id');
-        } catch (\Throwable) {
-            return false;
-        }
-    }
-
-    /**
-     * Mark each discussion's accepted answer, as FoF Best Answer does: the
-     * post, who accepted it and when, and one more best answer for its author.
-     *
-     * @param  array<int,array{0:int,1:?int,2:Carbon,3:?int}>  $accepted  discussion => [post, accepted by, when, author]
-     */
-    private static function bestAnswers(array $accepted): void
-    {
-        $db = Dst::db();
-        $count = Dst::hasColumn('users', 'best_answer_count');
-        foreach ($accepted as $did => [$postId, $by, $at, $author]) {
-            $db->table('discussions')->where('id', $did)->update(array_filter([
-                'best_answer_post_id' => $postId,
-                'best_answer_user_id' => $by,
-                'best_answer_set_at' => Dst::hasColumn('discussions', 'best_answer_set_at') ? $at : null,
-                'best_answer_notified' => true, // the old board told them long ago
-            ], fn ($v) => $v !== null));
-            if ($count && $author) {
-                // NULL until FoF Best Answer first counts a member: NULL + 1 would stay NULL.
-                $col = $db->getQueryGrammar()->wrap('best_answer_count');
-                $db->table('users')->where('id', $author)->update(['best_answer_count' => $db->raw('COALESCE('.$col.', 0) + 1')]);
-            }
-        }
     }
 
     /** Convert a Vanilla body according to its per-row Format. */

@@ -247,6 +247,23 @@ final class Patterns
                 ['kind' => 'tag', 'pattern' => '~_forum(\d+)(?:_page\d+)?\.html~i', 'example' => '/general_forum4.html'],
                 ['kind' => 'home', 'pattern' => '~(?:^|/)(?:default|forum)\.asp$~i', 'example' => '/default.asp'],
             ],
+
+            'woltlab' => [
+                /*
+                 * WoltLab puts the route in the query (`index.php?thread/123-slug/`)
+                 * or, with friendly URLs on, in the path (`/forum/thread/123-slug/`):
+                 * the id comes FIRST, before a dash. A link to a post names it in
+                 * postID= (or #post456), and Burning Board also answers /post/456/.
+                 */
+                ['kind' => 'post', 'pattern' => '~thread/\d+[^?#]*[?&#](?:.*[&#])?(?:postID=|post)(\d+)~i', 'example' => '/forum/index.php?thread/123-my-topic/&postID=456#post456'],
+                ['kind' => 'post', 'pattern' => '~(?:^|[/?])post/(\d+)~i', 'example' => '/forum/index.php?post/456/'],
+                ['kind' => 'topic', 'pattern' => '~(?:^|[/?])thread/(\d+)~i', 'example' => '/forum/index.php?thread/123-my-topic/'],
+                ['kind' => 'tag', 'pattern' => '~(?:^|[/?])board/(\d+)~i', 'example' => '/forum/index.php?board/4-general/'],
+                ['kind' => 'user', 'pattern' => '~(?:^|[/?])user/(\d+)~i', 'example' => '/index.php?user/9-alice/'],
+                ['kind' => 'pm', 'pattern' => '~conversation/\d+[^?#]*[?&#](?:.*[&#])?(?:messageID=|message)(\d+)~i', 'example' => '/index.php?conversation/12-hello/&messageID=42#message42'],
+                ['kind' => 'pm-conv', 'pattern' => '~(?:^|[/?])conversation/(\d+)~i', 'example' => '/index.php?conversation/12-hello/'],
+                ['kind' => 'home', 'pattern' => '~(?:^|/)forum/(?:index\.php)?$~i', 'example' => '/forum/'],
+            ],
         ];
     }
 

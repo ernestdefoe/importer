@@ -18,6 +18,8 @@ use Illuminate\Support\Carbon;
  *   fetch  fn (int $after, int $limit, Ctx): array{cursor:int, rows:int, done:bool, reactions:list<array{0:mixed,1:mixed,2:string,3:?Carbon}>}
  *          [source post id, source user id, type key, when]
  *   slack  int  how far back a sync starts reading (the add-on pages by post, not by reaction)
+ *   likes  ?bool  true for a board whose likes go to Likes (flarum/likes) as
+ *          well: the kinds that are 👍 ({@see withLikes()})
  *
  * fof/reactions keeps one reaction per member per post and shows each kind by
  * an emoji shortname, so a kind becomes the forum's own reaction for that emoji
@@ -50,20 +52,24 @@ class Reactions
         foreach (array_keys($importer::reactions($cfg)) as $set) {
             // Resolved by its phase only: the phase list is rebuilt on every step.
             $def = fn (): array => $importer::reactions($cfg)[$set];
+            // Somewhere to put them: FoF Reactions, or Likes for a set that has likes.
+            $on = fn (): bool => self::enabled() || (! empty($def()['likes']) && Dst::likes());
             $phases[] = new Phase(
                 'reactions-'.$set,
                 'reactions',
-                fn () => self::enabled() ? (int) ($def()['count'])() : 0,
-                function ($cursor, $limit, Ctx $ctx) use ($def, $set) {
-                    if (! self::enabled()) {
-                        $why = (int) ($def()['count'])() > 0 ? ['reactions_unavailable' => 1] : [];
+                fn () => $on() ? (int) ($def()['count'])() : 0,
+                function ($cursor, $limit, Ctx $ctx) use ($def, $set, $on) {
+                    if (! $on()) {
+                        $why = (int) ($def()['count'])() > 0 ? [! empty($def()['likes']) ? 'likes_unavailable' : 'reactions_unavailable' => 1] : [];
 
                         return ['cursor' => null, 'processed' => 0, 'done' => true, 'summary' => $why];
                     }
                     $d = $def();
                     $res = ($d['fetch'])((int) $cursor, $limit, $ctx);
                     $summary = Dst::db()->transaction(function () use ($d, $res, $set, $ctx) {
-                        $summary = $res['reactions'] ? self::write($set, ($d['types'])($ctx->src()), $res['reactions'], $ctx) : [];
+                        $summary = ! $res['reactions'] ? [] : (! empty($d['likes'])
+                            ? self::withLikes($set, ($d['types'])($ctx->src()), $res['reactions'], $ctx)
+                            : self::write($set, ($d['types'])($ctx->src()), $res['reactions'], $ctx));
                         // Where a sync picks up: one row per set, replaced as the cursor moves.
                         Dst::db()->table('importer_map')->where('run_id', $ctx->runId)->where('kind', 'reaction-'.$set)->delete();
                         $ctx->mapPut('reaction-'.$set, [(string) $res['cursor'] => 0]);
@@ -99,6 +105,57 @@ class Reactions
         }
 
         return $from;
+    }
+
+    /**
+     * A board's likes and reactions into whichever of FoF Reactions and Likes
+     * is enabled (both, if both are). Likes keeps likes only, the kinds that
+     * are 👍; a dislike or a "haha" has nowhere to go there.
+     *
+     * @param  list<array{0:mixed,1:mixed,2:string,3:?Carbon}>  $rows  as for {@see write()}
+     * @param  array<string,int>  $posts  as for {@see write()}
+     * @return array<string,int>
+     */
+    public static function withLikes(string $set, array $types, array $rows, Ctx $ctx, array $posts = []): array
+    {
+        // array_keys() hands a key like '1' back as the integer 1.
+        $likeKeys = array_map('strval', array_keys(array_filter($types, fn ($t) => ($t['code'] ?? null) === '1f44d')));
+        $summary = [];
+        $reactions = self::enabled();
+        if ($reactions) {
+            $summary = self::write($set, $types, $rows, $ctx, $posts);
+        }
+        $likes = Dst::likes();
+        if ($likes) {
+            $want = array_values(array_filter($rows, fn ($r) => in_array($r[2], $likeKeys, true)));
+            $maps = $ctx->mapMany(['post' => array_column($want, 0), 'user' => array_column($want, 1)]);
+            $insert = [];
+            $skipped = 0;
+            foreach ($want as [$post, $uid, , $at]) {
+                $postId = $maps['post'][(string) $post] ?? $posts[(string) $post] ?? null;
+                $userId = $maps['user'][(string) $uid] ?? null;
+                if (! $postId || ! $userId) {
+                    $skipped++;
+                } else {
+                    $insert[$postId.'|'.$userId] = ['post_id' => (int) $postId, 'user_id' => (int) $userId, 'created_at' => $at ?? Carbon::now()];
+                }
+            }
+            if ($insert) {
+                // Already here: an earlier run, or the member liked it on this forum since.
+                foreach (Dst::db()->table('post_likes')->whereIn('post_id', array_unique(array_column($insert, 'post_id')))->get(['post_id', 'user_id']) as $l) {
+                    unset($insert[$l->post_id.'|'.$l->user_id]);
+                }
+                foreach (array_chunk(array_values($insert), 500) as $chunk) {
+                    Dst::db()->table('post_likes')->insert($chunk);
+                }
+            }
+            $summary += array_filter(['likes' => count($insert), 'likes_skipped' => $skipped]);
+        }
+        if (! $reactions && ! $likes) {
+            $summary['likes_unavailable'] = 1;
+        }
+
+        return $summary;
     }
 
     /**

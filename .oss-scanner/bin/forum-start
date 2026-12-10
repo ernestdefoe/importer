@@ -1,0 +1,10 @@
+#!/bin/sh
+# Serves /opt/flarum at http://127.0.0.1:8080/ (loopback only). Safe to run again.
+set -eu
+ready() { out="$(curl -fsS http://127.0.0.1:8080/api 2>/dev/null)" && printf %s "$out" | jq -e .data >/dev/null 2>&1; }
+if ! ready; then
+  cd /opt/flarum/public
+  nohup php -S 127.0.0.1:8080 -t /opt/flarum/public /usr/local/bin/forum-router.php >/var/log/flarum-server.log 2>&1 &
+  i=0; until ready; do i=$((i+1)); [ $i -gt 60 ] && { tail -20 /var/log/flarum-server.log; tail -20 /opt/flarum/storage/logs/*.log 2>/dev/null; exit 1; }; sleep 0.5; done
+fi
+echo "forum at http://127.0.0.1:8080/ (logs: /var/log/flarum-server.log, /opt/flarum/storage/logs/)"

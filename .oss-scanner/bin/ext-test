@@ -1,0 +1,8 @@
+#!/bin/sh
+# Runs the extension's unit and integration suites on SQLite (flarum/testing's default driver). Arguments go to
+# PHPUnit for one suite, for example: ext-test -c tests/phpunit.integration.xml --filter SomeTest
+set -eu
+cd /src
+composer test:setup >/dev/null
+if [ $# -gt 0 ]; then exec vendor/bin/phpunit "$@"; fi
+exec composer test

@@ -1,0 +1,20 @@
+#!/bin/sh
+# Adds the mod, alice and bob accounts (password "password") and one discussion by alice, through Flarum's own API.
+set -eu
+forum-start >/dev/null
+api=http://127.0.0.1:8080/api
+token() { curl -fsS -H 'Content-Type: application/json' -d "{\"identification\":\"$1\",\"password\":\"password\"}" "$api/token" | jq -r .token; }
+admin="$(token admin)"
+for u in mod alice bob; do
+  id="$(curl -fsS -H "Authorization: Token $admin" -H 'Content-Type: application/vnd.api+json' \
+    -d "{\"data\":{\"type\":\"users\",\"attributes\":{\"username\":\"$u\",\"email\":\"$u@example.com\",\"password\":\"password\",\"isEmailConfirmed\":true}}}" \
+    "$api/users" | jq -r .data.id)"
+  if [ "$u" = mod ]; then mod="$id"; fi
+done
+curl -fsS -o /dev/null -X PATCH -H "Authorization: Token $admin" -H 'Content-Type: application/vnd.api+json' \
+  -d "{\"data\":{\"type\":\"users\",\"id\":\"$mod\",\"relationships\":{\"groups\":{\"data\":[{\"type\":\"groups\",\"id\":\"4\"}]}}}}" \
+  "$api/users/$mod"
+curl -fsS -o /dev/null -H "Authorization: Token $(token alice)" -H 'Content-Type: application/vnd.api+json' \
+  -d '{"data":{"type":"discussions","attributes":{"title":"Hello from alice","content":"First post."},"relationships":{"tags":{"data":[{"type":"tags","id":"1"}]}}}}' \
+  "$api/discussions"
+forum-stop

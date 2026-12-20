@@ -45,6 +45,33 @@ class EditorFormattingTest extends TestCase
         return $out;
     }
 
+    public static function modes(): array
+    {
+        return [
+            'Markdown + BBCode' => [['flarum-markdown', 'flarum-bbcode'], Target::MARKDOWN],
+            'Markdown' => [['flarum-markdown'], Target::MARKDOWN],
+            'BBCode' => [['flarum-bbcode'], Target::BBCODE],
+            'neither' => [[], Target::TEXT],
+            'Scribe' => [['ernestdefoe-scribe'], Target::HTML],
+            'Scribe + BBCode' => [['ernestdefoe-scribe', 'flarum-bbcode'], Target::HTML],
+            'Scribe + Markdown' => [['ernestdefoe-scribe', 'flarum-markdown'], Target::MARKDOWN],
+        ];
+    }
+
+    /**
+     * Scribe 1.6.9+ also reads Markdown without flarum/markdown, but only in
+     * text that does not open with an HTML element (chat, bots): its forum is
+     * still written in HTML, or imports lose its spoilers and paragraphs.
+     */
+    #[Test]
+    #[DataProvider('modes')]
+    public function posts_are_written_in_the_syntax_this_editor_uses(array $extensions, string $mode)
+    {
+        $this->extension('ernestdefoe-importer', ...$extensions);
+        Target::set(null);
+        $this->assertSame($mode, Target::probe($this->app()->getContainer()->make(Formatter::class))->mode);
+    }
+
     #[Test]
     #[DataProvider('cases')]
     public function a_source_s_post_renders_in_this_editor(string $source, array $extensions)

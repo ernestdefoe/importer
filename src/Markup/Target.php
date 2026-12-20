@@ -141,8 +141,14 @@ class Target
             return $out;
         };
 
-        $md = $has('**a**', 'STRONG') && $has('*a*', 'EM') ? $run(self::MD) : [];
         $html = $has('<strong>a</strong>', 'STRONG') ? $run(self::HTML_PROBES) : [];
+        // Markdown is the forum's syntax only if it is read in an HTML editor's
+        // text too. Scribe 1.6.9+ without flarum/markdown reads it only in text
+        // that does not open with an HTML element (what chat and bots write):
+        // its forum is still an HTML one, and posts written in Markdown would
+        // lose its spoilers, paragraphs and alignment.
+        $md = $has('**a**', 'STRONG') && $has('*a*', 'EM') && ($html === [] || $has('<p>**a**</p>', 'STRONG'))
+            ? $run(self::MD) : [];
         $bb = $run(self::BB);
         $mode = match (true) {
             $md !== [] => self::MARKDOWN,

@@ -3,7 +3,11 @@
 namespace ErnestDefoe\Importer\Importers;
 
 use GuzzleHttp\Client;
+use GuzzleHttp\Handler\CurlHandler;
+use GuzzleHttp\Handler\StreamHandler;
+use GuzzleHttp\Psr7\FnStream;
 use GuzzleHttp\Psr7\Uri;
+use GuzzleHttp\Psr7\Utils;
 use GuzzleHttp\Psr7\UriResolver;
 
 /**
@@ -18,6 +22,12 @@ use GuzzleHttp\Psr7\UriResolver;
  * exception is the old board's own host (the operator's --assets-base),
  * which may legitimately sit on a private network during a migration.
  *
+ * The pin is a cURL option, so the download goes through Guzzle's cURL
+ * handler by name: left to choose, Guzzle takes PHP's own streams for a
+ * streamed request, and those ignore every cURL option and look the name up
+ * again. Without the cURL extension there is no pin, so only the old board's
+ * own host is fetched then.
+ *
  * Returns the body, or null for anything refused or failed: a picture that
  * can't be fetched is a member with no picture, never a failed import.
  */
@@ -26,6 +36,12 @@ final class SafeFetch
     private const MAX_REDIRECTS = 3;
 
     private static bool $refused = false;
+
+    /** @internal for tests */
+    public static ?\Closure $vetUsing = null;
+
+    /** @internal for tests */
+    public static ?bool $curlUsing = null;
 
     /** Whether the last get() was turned away by the site (a firewall such as Cloudflare), not missing. */
     public static function refused(): bool
@@ -43,37 +59,59 @@ final class SafeFetch
         self::$refused = false;
 
         try {
-            return self::fetch(new Client(), $url, $maxBytes, $timeout, $trustedHost);
+            return self::fetch($url, $maxBytes, $timeout, $trustedHost);
         } catch (\Exception) {
             return null; // refused, unresolvable, timed out or cut off: an old board's dead link
         }
     }
 
-    private static function fetch(Client $client, string $url, int $maxBytes, int $timeout, string $trustedHost): ?string
+    private static function fetch(string $url, int $maxBytes, int $timeout, string $trustedHost): ?string
     {
         for ($hop = 0; $hop <= self::MAX_REDIRECTS; $hop++) {
-            $target = self::vet($url, $trustedHost);
+            $target = self::$vetUsing ? (self::$vetUsing)($url, $trustedHost) : self::vet($url, $trustedHost);
             if ($target === null) {
                 return null;
             }
 
+            $pinned = $target['pin'] !== null;
+            if (! self::curl() && ($pinned || ! self::sameHost($url, $trustedHost))) {
+                return null; // nothing to tie the connection to the checked address
+            }
+
+            $size = 0;
+            $sink = Utils::streamFor('');
             $options = [
                 'allow_redirects' => false,
                 'http_errors' => false,
-                'stream' => true,
                 'timeout' => $timeout,
                 'connect_timeout' => 5,
+                // A proxy would look the name up again, past the check.
+                'proxy' => '',
                 'headers' => ['User-Agent' => 'curl/8.5.0'],
+                // A Content-Length over the limit is refused before the body.
+                'on_headers' => function ($response) use ($maxBytes): void {
+                    $length = $response->getHeaderLine('Content-Length');
+                    if ($length !== '' && (int) $length > $maxBytes) {
+                        throw new \RuntimeException('too large');
+                    }
+                },
+                // Counted as it arrives: taking less than it was given makes cURL hang up.
+                'sink' => FnStream::decorate($sink, [
+                    'write' => function (string $part) use ($sink, &$size, $maxBytes): int {
+                        $size += strlen($part);
+
+                        return $size > $maxBytes ? 0 : $sink->write($part);
+                    },
+                ]),
             ];
 
-            if ($target['pin'] !== null && defined('CURLOPT_RESOLVE')) {
-                $options['curl'] = [
-                    CURLOPT_RESOLVE => [$target['pin']],
-                    CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
-                ];
+            if (self::curl()) {
+                $options['curl'] = [CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS]
+                    + ($pinned ? [CURLOPT_RESOLVE => [$target['pin']]] : []);
             }
 
-            $response = $client->request('GET', $url, $options);
+            $handler = self::curl() ? new CurlHandler() : new StreamHandler();
+            $response = (new Client(['handler' => $handler]))->request('GET', $url, $options);
             $status = $response->getStatusCode();
 
             if ($status >= 300 && $status < 400 && $response->hasHeader('Location')) {
@@ -87,19 +125,8 @@ final class SafeFetch
                 return null;
             }
 
-            $length = $response->getHeaderLine('Content-Length');
-            if ($length !== '' && (int) $length > $maxBytes) {
-                return null;
-            }
-
-            $body = $response->getBody();
-            $bytes = '';
-            while (! $body->eof() && strlen($bytes) <= $maxBytes) {
-                $bytes .= $body->read(65536);
-            }
-            $body->close();
-
-            return strlen($bytes) > $maxBytes ? null : $bytes;
+            // The stream handler's sink isn't cut off mid-body; the count still decides.
+            return $size > $maxBytes ? null : (string) $sink;
         }
 
         return null;
@@ -158,21 +185,43 @@ final class SafeFetch
         return ['pin' => $host.':'.$port.':'.$pin];
     }
 
+    private static function curl(): bool
+    {
+        return self::$curlUsing ?? (extension_loaded('curl') && defined('CURLOPT_RESOLVE'));
+    }
+
+    private static function sameHost(string $url, string $trustedHost): bool
+    {
+        return $trustedHost !== '' && strtolower(trim((string) parse_url($url, PHP_URL_HOST), '[]')) === strtolower($trustedHost);
+    }
+
     public static function isPublic(string $ip): bool
     {
-        if (! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+        // Neither private, loopback, link-local (cloud metadata), shared nor reserved.
+        if (! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_GLOBAL_RANGE | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
             return false;
         }
 
-        if (str_contains($ip, ':')) {
-            // IPv4 hidden inside IPv6 (mapped, NAT64, 6to4) and unique-local
-            // / link-local ranges are refused outright rather than decoded.
-            return ! preg_match('/^(::ffff:|64:ff9b:|2002:|fc|fd|fe[89ab])/i', $ip) && $ip !== '::';
+        $bytes = (string) inet_pton($ip);
+
+        if (strlen($bytes) === 4) {
+            // Carrier-grade NAT (100.64.0.0/10) is private in practice; multicast
+            // and above lead nowhere public; Azure's internal service has a
+            // public-looking address.
+            $long = (int) ip2long($ip);
+
+            return ! ($long >= ip2long('100.64.0.0') && $long <= ip2long('100.127.255.255'))
+                && ord($bytes[0]) < 224
+                && $ip !== '168.63.129.16';
         }
 
-        // Carrier-grade NAT (100.64.0.0/10) is private in practice.
-        $long = ip2long($ip);
-
-        return ! ($long >= ip2long('100.64.0.0') && $long <= ip2long('100.127.255.255'));
+        // Of IPv6, the public space only (2000::/3), without the parts that
+        // carry an IPv4 address inside (Teredo, 6to4) and might lead inwards,
+        // and the one for examples (3fff::/20). Mapped, NAT64, unique-local and
+        // link-local addresses all fall outside 2000::/3.
+        return (ord($bytes[0]) & 0xE0) === 0x20
+            && ! str_starts_with($bytes, "\x20\x01\x00\x00")
+            && ! str_starts_with($bytes, "\x20\x02")
+            && ! (str_starts_with($bytes, "\x3F\xFF") && ord($bytes[2]) < 0x10);
     }
 }

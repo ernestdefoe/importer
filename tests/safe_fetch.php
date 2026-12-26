@@ -39,6 +39,8 @@ $cases = [
     ['ftp://8.8.8.8/a.png', '', false],
     ['gopher://8.8.8.8/', '', false],
     ['http://user:pass@8.8.8.8/a.png', '', false],
+    ['http://example.com./a.png', '', false],    // a trailing dot: older cURL may not match it to the pin
+    ['http://8.8.8.8./a.png', '', false],
     ['http://8.8.8.8/a.png', '', true],
     ['https://1.1.1.1/a.png', '', true],
     ['http://[2606:4700:4700::1111]/a.png', '', true],

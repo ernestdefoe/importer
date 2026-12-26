@@ -170,5 +170,9 @@ class SafeFetchTest extends TestCase
         foreach (['8.8.8.8', '1.1.1.1', '2606:4700:4700::1111', '2a00:1450:4001::200e'] as $ip) {
             $this->assertTrue(SafeFetch::isPublic($ip), $ip);
         }
+
+        // A trailing dot: older cURL may not match the name to the pin.
+        $this->assertNull(SafeFetch::vet('http://example.com./a.png'));
+        $this->assertNull(SafeFetch::vet('http://8.8.8.8./a.png'));
     }
 }

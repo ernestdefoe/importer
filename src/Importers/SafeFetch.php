@@ -151,6 +151,13 @@ final class SafeFetch
             return ['pin' => null];
         }
 
+        // "example.com." is the same site, but older cURL versions match it to
+        // the pin differently and look the name up again. No real avatar is
+        // written that way.
+        if (str_ends_with($host, '.')) {
+            return null;
+        }
+
         $port = (int) ($parts['port'] ?? ($scheme === 'https' ? 443 : 80));
 
         if (filter_var($host, FILTER_VALIDATE_IP)) {
